@@ -196,6 +196,50 @@ The archive must stay within 24 GiB and 4,096 files. `ycli pack` skips hidden
 files, caches, other ZIPs, and `*.receipt.json`. It rejects symlinks. It writes
 `manifest.json` itself.
 
+### Hosted worker environment
+
+The hosted service runs your router in one worker per evaluation:
+
+| Resource | Hosted value |
+| --- | --- |
+| CPU | 2 cores |
+| Memory | 16 GiB |
+| GPU | None by default; one NVIDIA A10 (24 GB) when your code needs it |
+| Python | 3.12, on a CUDA 12.1 runtime base |
+| Network | Blocked; Hugging Face libraries run in offline mode |
+
+The GPU is attached when your packaged Python imports an accelerator library,
+such as `torch`, `transformers`, `peft`, `accelerate`, `sentence_transformers`
+or `onnxruntime`. The code is scanned without being run, and every packaged
+module counts, including lazy imports. A router that imports none of them runs
+on the same CPU and memory without a GPU.
+
+These packages are installed, alongside `yugos` and its dependencies:
+
+| Package | Version |
+| --- | --- |
+| `torch` | 2.14.0 |
+| `transformers` | 5.17.0 |
+| `accelerate` | 1.15.0 |
+| `peft` | 0.20.0 |
+| `safetensors` | 0.8.0 |
+| `tokenizers` | 0.23.1 |
+| `sentencepiece` | 0.2.2 |
+| `protobuf` | 6.33.6 |
+| `pydantic` | 2.12.5 |
+
+The hosted time limits are looser than the local defaults:
+
+| Step | Hosted limit | Local default |
+| --- | --- | --- |
+| Prepare the submission | 300 s | 120 s |
+| `load_model` | 300 s | 120 s |
+| Each `route` call | 30 s | 8 s |
+| Each provider call | 230 s | the question timeout |
+
+These values describe the current hosted service and can change between
+contests.
+
 ## Enforcement and eligibility
 
 The worker validates the bundle format, submission interface and returned model
