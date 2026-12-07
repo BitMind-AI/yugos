@@ -10,6 +10,7 @@ spend, never free.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from decimal import ROUND_CEILING, Decimal
@@ -70,8 +71,13 @@ class InputTokenBound(BaseModel):
     """Reviewed input accounting: tokens per request byte plus provider framing."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
-    tokens_per_byte: int = Field(strict=True, ge=1)
+    # Tokens per UTF-8 byte of the serialized request; may be fractional.
+    tokens_per_byte: float = Field(gt=0, le=8)
     overhead_tokens: int = Field(strict=True, ge=0)
+
+    def tokens(self, byte_count: int) -> int:
+        """Bound the input tokens of a request of this many bytes, rounded up."""
+        return math.ceil(byte_count * self.tokens_per_byte) + self.overhead_tokens
 
 
 class ModelLimits(BaseModel):
@@ -95,10 +101,7 @@ class ModelLimits(BaseModel):
         payload = json.dumps(
             request_json, ensure_ascii=False, sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
-        bound = self.input_token_bound
-        return min(
-            self.max_input_tokens, len(payload) * bound.tokens_per_byte + bound.overhead_tokens
-        )
+        return min(self.max_input_tokens, self.input_token_bound.tokens(len(payload)))
 
 
 def reservation_microusd(prices: TokenPrices, input_tokens: int, output_tokens: int) -> int:
