@@ -1,5 +1,6 @@
 """World cards, prices and provider mapping behave like the hosted meter, offline."""
 
+import copy
 import json
 import time
 from decimal import Decimal
@@ -24,7 +25,12 @@ from yugos.inference.calls import (
 from yugos.inference.chat import ModelInput
 from yugos.inspect_engine.providers import inspect_generation
 from yugos_evals.local import providers
-from yugos_evals.local.pricing import TokenPrices, reservation_microusd, usage_cost_microusd
+from yugos_evals.local.pricing import (
+    TokenPrices,
+    card_model_limits,
+    reservation_microusd,
+    usage_cost_microusd,
+)
 from yugos_evals.local.providers import LocalProviderClient, MissingCredentials, generation
 from yugos_evals.local.router import worker_environment
 from yugos_evals.local.runner import LocalRunError, use_local_sandboxes
@@ -115,6 +121,29 @@ def request(model, **changes):
         timeout_s=10,
         **changes,
     )
+
+
+@pytest.mark.parametrize(
+    ("tokens_per_byte", "expected"),
+    # The request serializes to 14 bytes; a fractional rate rounds up to a whole token.
+    [(1.0, 114), (0.6, 109), (1, 114)],
+)
+def test_input_bound_accepts_published_rates_and_rounds_up(tokens_per_byte, expected):
+    card = copy.deepcopy(RAW)
+    limits = card["providers"][0]["model_limits"]["gpt-test"]
+    limits["input_token_bound"] = {"tokens_per_byte": tokens_per_byte, "overhead_tokens": 100}
+    bound = card_model_limits(card)["openai", "gpt-test"].input_tokens({"a": "héllo"})
+    assert type(bound) is int
+    assert bound == expected
+
+
+@pytest.mark.parametrize("tokens_per_byte", [0, -0.5, 8.5])
+def test_input_bound_refuses_rates_outside_the_reviewed_range(tokens_per_byte):
+    card = copy.deepcopy(RAW)
+    limits = card["providers"][0]["model_limits"]["gpt-test"]
+    limits["input_token_bound"] = {"tokens_per_byte": tokens_per_byte, "overhead_tokens": 100}
+    with pytest.raises(ValueError, match="tokens_per_byte"):
+        card_model_limits(card)
 
 
 def test_quotes_bound_calls_and_keys_are_required():
