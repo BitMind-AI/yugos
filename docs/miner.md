@@ -253,6 +253,20 @@ Hosted submissions must pass a compliance review before competitive evaluation.
 The review assesses whether submitted code and inference assets satisfy the
 routing requirements.
 
+### Reuse of excluded routing weights
+
+For hosted competition runs enqueued on or after **December 10, 2026 at 05:30 UTC**,
+admission checks submitted weights for the complete verified signature of a
+previously excluded routing model. A full match rejects the bundle during CPU
+inspection, before paid review or competitive inference. Partial similarity alone
+does not trigger this rejection. The service records the policy in the signed job.
+Jobs queued earlier and their retries keep their original admission terms.
+
+If you believe a match comes from a legitimate shared base model, request
+operator review with the run ID, the upstream artifact and its revision or
+checksum, and the files or tensors you reused. These details let an operator
+independently verify the source.
+
 ## Test locally first
 
 Local runs use your router and public tasks on your machine. They are not
