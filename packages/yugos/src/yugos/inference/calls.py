@@ -108,9 +108,12 @@ class CallRecord(BaseModel):
 
 
 class QuestionLimitExceeded(RuntimeError):
-    """This question cannot finish within its call, spend, or time limits; `limit` names which."""
+    """This question cannot finish within its call, spend, time, or input limits.
 
-    def __init__(self, detail: str, *, limit: Literal["time", "calls", "cost"]):
+    `limit` names which.
+    """
+
+    def __init__(self, detail: str, *, limit: Literal["time", "calls", "cost", "input"]):
         super().__init__(detail)
         self.limit = limit
 
