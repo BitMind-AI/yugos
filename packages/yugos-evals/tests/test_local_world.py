@@ -228,6 +228,7 @@ def test_output_overruns_use_reviewed_reservations(
         ({"provider_id": "deepseek"}, "deepseek/m"),
         ({"provider_id": "openrouter"}, "openrouter/m"),
         ({"provider_id": "venice"}, "openai-api/venice/m"),
+        ({"provider_id": "sybil"}, "openai-api/sybil/m"),
         (
             {"provider_id": "acme", "api_base": "https://acme.test/v1", "key_env": "ACME_KEY"},
             "openai-api/acme/m",
@@ -403,3 +404,13 @@ def test_frozen_sandboxes_run_under_local_docker_or_fail_clearly():
     unsupported = Task(dataset=[Sample(input="q")], sandbox=("docker", "compose.yaml"))
     with pytest.raises(LocalRunError, match="not yet supported locally"):
         use_local_sandboxes([(unsupported, None)], docker_available=True)
+
+
+def test_sybil_uses_native_endpoint_and_preserves_model_namespace():
+    card = WorldCard({"providers": [{"provider_id": "sybil", "token_prices": PRICED}]})
+    access = card.provider("sybil")
+    assert access.api_base == "https://api.hub.sybil.com/v1"
+    assert access.key_env == "SYBIL_API_KEY"
+    model = ModelChoice(provider_id="sybil", model_id="zai-org/GLM-5.3-Flash")
+    spec = generation(access, model, ModelInput.from_text("hi"), 100)
+    assert spec.model_name == "openai-api/sybil/zai-org/GLM-5.3-Flash"

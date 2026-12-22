@@ -58,6 +58,7 @@ DEFAULT_PROVIDERS: dict[str, ProviderAccess] = {
         "OPENROUTER_API_KEY",
         {"HTTP-Referer": "https://github.com/BitMind-AI/yugos", "X-Title": "yugos-evaluation"},
     ),
+    "sybil": _openai_compatible("sybil", "https://api.hub.sybil.com/v1", "SYBIL_API_KEY"),
     "venice": _openai_compatible("venice", "https://api.venice.ai/api/v1", "VENICE_API_KEY"),
     "gm": _openai_compatible("gm", "https://api.saygm.com/v1", "GM_API_KEY"),
     "engy": _openai_compatible("engy", "https://api.engy.ai/v1", "ENGY_API_KEY"),

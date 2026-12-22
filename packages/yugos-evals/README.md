@@ -214,3 +214,11 @@ paper contract.
 Restoration preserves a frozen recipe's samples and task version and grades
 them with the scorers installed at run time. To adopt updated prompts or tests,
 prepare a new pack and recalibrate it; retain prior results.
+
+### Sybil
+
+Set `SYBIL_API_KEY` locally and use `provider_id: sybil` in a world card
+with the exact upstream model ID, such as `zai-org/GLM-5.3-Flash`.
+This selects [Sybil Chat Completions](https://docs.sybil.com) directly.
+Check current prices before setting the card tariff. Sybil may store
+preview prompts and responses. Use non-sensitive evaluation data.
