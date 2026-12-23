@@ -11,7 +11,8 @@ from yugos.inference.actions import ModelChoice, RequiredModels, require_declare
 from yugos.inference.chat import ModelInput
 
 SCHEMA = "yugos.worker.v5"
-MAX_FRAME_BYTES = 4 * 1024 * 1024
+# Bounds one message in either direction; sized to hold a long agentic conversation.
+MAX_FRAME_BYTES = 8 * 1024 * 1024
 ROUTING_RUNTIME = "python-safetensors-route-v1"
 SubmissionRuntime = Literal["python-safetensors-route-v1"]
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
