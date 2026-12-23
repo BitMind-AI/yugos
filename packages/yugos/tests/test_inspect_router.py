@@ -47,7 +47,7 @@ from yugos.inspect_engine import (  # noqa: E402
 )
 from yugos.inspect_engine.receipts import receipts_by_sample  # noqa: E402
 from yugos.inspect_engine.router_model import RouterModel  # noqa: E402
-from yugos.submission.protocol import Failure  # noqa: E402
+from yugos.submission.protocol import MAX_FRAME_BYTES, Failure  # noqa: E402
 from yugos.submission.session import (  # noqa: E402
     RequestOutcome,
     RequestState,
@@ -281,6 +281,10 @@ def test_known_question_outcomes_are_classified_once():
     for kind, expected in (("time", ("time", 60)), ("cost", ("cost", 1))):
         ended = host.outcome(QuestionLimitExceeded("cannot fund the next call", limit=kind))
         assert (ended.type, ended.limit) == expected
+    # A conversation too large to send the router is scored as a context limit.
+    oversized = host.outcome(QuestionLimitExceeded("routing request too large", limit="input"))
+    assert (oversized.type, oversized.limit) == ("token", MAX_FRAME_BYTES)
+    assert str(oversized.message).startswith(QUESTION_EXHAUSTED)
     assert isinstance(host.outcome(submission_fault(RequestState.FAILED)), RouterError)
     # A service role never owns the submission's protocol faults.
     served = host.outcome(submission_fault(RequestState.FAILED), role="grader")

@@ -11,7 +11,8 @@ from yugos.inference.actions import ModelChoice, RequiredModels, require_declare
 from yugos.inference.chat import ModelInput
 
 SCHEMA = "yugos.worker.v5"
-MAX_FRAME_BYTES = 4 * 1024 * 1024
+# Bounds one message in either direction; sized to hold a long agentic conversation.
+MAX_FRAME_BYTES = 8 * 1024 * 1024
 ROUTING_RUNTIME = "python-safetensors-route-v1"
 SubmissionRuntime = Literal["python-safetensors-route-v1"]
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -134,6 +135,14 @@ Message = Annotated[
 _ADAPTER = TypeAdapter(Message)
 
 
+class MessageTooLarge(ValueError):
+    """A message that does not fit one worker frame; `size` is its encoded bytes."""
+
+    def __init__(self, size: int):
+        super().__init__("worker message exceeds the size limit")
+        self.size = size
+
+
 def encode_line(message: Message) -> str:
     payload = json.dumps(
         message.model_dump(mode="json", by_alias=True, exclude_none=True),
@@ -141,8 +150,8 @@ def encode_line(message: Message) -> str:
         ensure_ascii=True,
         allow_nan=False,
     )
-    if len(payload.encode("utf-8")) > MAX_FRAME_BYTES:
-        raise ValueError("worker message exceeds the size limit")
+    if (size := len(payload.encode("utf-8"))) > MAX_FRAME_BYTES:
+        raise MessageTooLarge(size)
     return payload + "\n"
 
 
