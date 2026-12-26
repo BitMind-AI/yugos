@@ -8,8 +8,9 @@ from types import SimpleNamespace
 import pytest
 
 from yugos.inference.actions import ModelChoice
+from yugos.inference.calls import QuestionLimitExceeded
 from yugos.inference.chat import ModelInput
-from yugos.submission.protocol import ROUTING_RUNTIME
+from yugos.submission.protocol import MAX_FRAME_BYTES, ROUTING_RUNTIME
 from yugos.submission.session import (
     CleanupReport,
     RequestState,
@@ -116,6 +117,21 @@ def test_concurrent_decision_clock_excludes_waiting_for_another_request(monkeypa
     session.close()
     assert session.request_outcome("fast").decision_time_ns == 2_000_000_000
     assert session.request_outcome("slow").decision_time_ns == 30_000_000_000
+
+
+def test_an_input_too_large_to_send_ends_its_question_and_the_worker_keeps_serving():
+    worker = Worker()
+    session = SubmissionSession(worker, frozenset([MODEL]), WorkerTimeouts())
+    session.load("a" * 64, None)
+    oversized = ModelInput.from_text("x" * (MAX_FRAME_BYTES + 1))
+    with pytest.raises(QuestionLimitExceeded, match="worker message limit") as caught:
+        session.route(oversized, "long", timeout_s=60)
+    assert caught.value.limit == "input"
+    assert [request["kind"] for request in worker.sent] == ["start", "load"]
+    assert session.request_outcome("long").state == RequestState.INTERRUPTED
+    assert session.session_exit is None
+    assert session.route(INPUT, "next", timeout_s=60) == MODEL
+    assert session.request_outcome("next").state == RequestState.COMPLETED
 
 
 @pytest.mark.parametrize("failure", ["protocol", "transport"])

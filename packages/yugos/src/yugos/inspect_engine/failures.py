@@ -18,7 +18,7 @@ from typing import Protocol
 from inspect_ai.util import LimitExceededError
 
 from yugos.inference.calls import CallLimits, MeteredCalls, QuestionLimitExceeded
-from yugos.submission.protocol import Failure
+from yugos.submission.protocol import MAX_FRAME_BYTES, Failure
 from yugos.submission.session import RequestOutcome, RequestState, SessionError, SessionExit
 
 from .router_model import QuestionError, RouterCall, RouterError, RouterUnavailable, RunError
@@ -31,10 +31,11 @@ _DECIDED = (QuestionError, RouterError, RouterUnavailable, LimitExceededError)
 
 
 def question_exhausted(exc: QuestionLimitExceeded, limits: CallLimits) -> LimitExceededError:
-    """End the sample at its call, spend or time limit, so it is scored on what it did.
+    """End the sample at its call, spend, time or input limit, so it is scored on what it did.
 
     Each limit stops the next turn before dispatch. An agent that cannot finish
     within its question's budget fails the task; it is not an unmeasured question.
+    A conversation too large to send the router is a context limit like any other.
     """
     match exc.limit:
         case "time":
@@ -43,6 +44,8 @@ def question_exhausted(exc: QuestionLimitExceeded, limits: CallLimits) -> LimitE
             kind, limit = "turn", limits.max_calls_per_question
         case "cost":
             kind, limit = "cost", limits.max_question_cost_usd
+        case "input":
+            kind, limit = "token", MAX_FRAME_BYTES
     return LimitExceededError(
         kind, value=limit or 0, limit=limit or 0, message=f"{QUESTION_EXHAUSTED}: {exc}"
     )
