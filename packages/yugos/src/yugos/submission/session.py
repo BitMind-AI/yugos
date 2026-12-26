@@ -12,14 +12,17 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from yugos.inference.actions import ModelChoice, require_supported_models
+from yugos.inference.calls import QuestionLimitExceeded
 from yugos.inference.chat import ModelInput
 
 from .protocol import (
+    MAX_FRAME_BYTES,
     Failed,
     Failure,
     Load,
     Loaded,
     Message,
+    MessageTooLarge,
     Prepared,
     PreparedMetadata,
     Route,
@@ -268,6 +271,8 @@ class SubmissionSession:
 
         Request errors let evaluation score the question zero. Transport/protocol
         failures close this worker; later questions fail without further exchanges.
+        An input too large for one worker message is never sent: its question has
+        reached its input limit, and the worker keeps serving the others.
         """
         if self._session_exit is not None:
             self._outcome(request.request_id, RequestState.INTERRUPTED)
@@ -280,6 +285,13 @@ class SubmissionSession:
         self._outcome(request.request_id, RequestState.ACTIVE)
         try:
             reply = self._exchange(request, min(timeout_s, self._timeouts.decision_s))
+        except MessageTooLarge as exc:
+            self._outcome(request.request_id, RequestState.INTERRUPTED)
+            raise QuestionLimitExceeded(
+                f"routing request of {exc.size} bytes exceeds the {MAX_FRAME_BYTES}-byte"
+                " worker message limit",
+                limit="input",
+            ) from None
         except (TimeoutError, EOFError, OSError):
             failure = Failure(
                 code="request.failed",
