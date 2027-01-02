@@ -64,6 +64,7 @@ CRUXEval uses a single output expression, without the upstream few-shot or CoT
 prompt. It preserves Python value equality and the
 [official exclusion of the given function call](https://github.com/facebookresearch/cruxeval/blob/main/evaluation/utils_general.py).
 Only expressions are accepted; statements appended to an expression are invalid.
+A code fence or backticks enclosing the whole answer are removed first.
 The shared isolated Python supervisor keeps gold assertions outside the
 candidate process. Its image needs `pyarrow` and `rpyc`; candidate code is never
 evaluated on the preparation host.

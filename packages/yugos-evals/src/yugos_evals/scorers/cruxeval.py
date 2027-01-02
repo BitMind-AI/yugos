@@ -1,6 +1,7 @@
 """CRUXEval-O expression equivalence through the isolated Python test supervisor."""
 
 import ast
+import re
 
 from inspect_ai.scorer import Scorer, Target, mean, scorer, stderr
 from inspect_ai.solver import TaskState
@@ -11,10 +12,22 @@ from yugos.evaluation.grades import GradeCode
 from ._outcome import Outcome, completion_gate, to_score
 from .python_unittest import grade_unittest
 
+# Markdown around the whole answer. A backtick is never valid Python, so removing
+# one enclosing pair cannot change what an expression means.
+_FENCED = re.compile(r"```(?:python|py)?[ \t]*\n(?P<body>[^`]*)\n[ \t]*```", re.IGNORECASE)
+_INLINE = re.compile(r"(?P<ticks>`{1,3})(?P<body>[^`]+)(?P=ticks)")
+
+
+def unwrap_code(completion: str) -> str:
+    """Remove a code fence or inline backticks only when they enclose the whole answer."""
+    text = completion.strip()
+    match = _FENCED.fullmatch(text) or _INLINE.fullmatch(text)
+    return match["body"].strip() if match else text
+
 
 def prediction_program(completion: str, code: str, given_input: str) -> str | None:
     """Parse an expression without evaluating it, retaining the official call exclusion."""
-    expression = completion.strip()
+    expression = unwrap_code(completion)
     if f"f({given_input})" in expression:
         return None
     try:
