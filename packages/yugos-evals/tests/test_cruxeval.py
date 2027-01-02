@@ -25,6 +25,32 @@ def test_crux_predictions_are_parsed_without_evaluation(tmp_path):
     assert prediction_program("1 + 1", "def f(x): return x", "1")
 
 
+@pytest.mark.parametrize(
+    "completion",
+    ["`[1, 2]`", "```python\n[1, 2]\n```", "```\n[1, 2]\n```", "```[1, 2]```", " `[1, 2]`\n"],
+)
+def test_markdown_around_the_whole_answer_is_not_part_of_the_expression(completion):
+    code = "def f(x): return x"
+    assert prediction_program(completion, code, "1") == prediction_program("[1, 2]", code, "1")
+
+
+@pytest.mark.parametrize(
+    "completion",
+    [
+        "The output is `2`",
+        "`2` or `3`",
+        "```python\n2\n```\nbecause f returns x",
+        "```python\n2\n```\n```python\n3\n```",
+        "`f(1)`",
+        "```python\nx = 2\n```",
+        "``",
+    ],
+)
+def test_only_one_enclosing_wrapper_is_removed(completion):
+    """Prose, several candidates, statements and a call to f stay invalid."""
+    assert prediction_program(completion, "def f(x): return x", "1") is None
+
+
 @pytest.mark.anyio
 async def test_crux_uses_private_equality_test_and_shared_supervisor(monkeypatch):
     module = importlib.import_module("yugos_evals.scorers.cruxeval")
